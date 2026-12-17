@@ -32,6 +32,14 @@ GitHub pauses scheduled runs after 60 days without any activity in the repo; pre
 4. Add a line to `SOURCES` in `scripts/update-data.mjs` (or a new adapter for a different data service).
 5. Add the new screen files to the `SHELL` list in `sw.js` so they work offline.
 
+## Soccer Quiz
+
+- Home > Soccer > **Soccer Quiz**: 20 questions a day, new set at midnight Korea time.
+- Questions live in `js/quiz/bank.js`. Add a line there to add a question (the format is explained at the top).
+  More questions means more days before any question repeats.
+- When live Champions League data is on, up to 2 bonus questions come from this season's table and top scorers.
+- Scores, stars and the daily streak are saved on the phone (in the browser), so they stay on that device.
+
 ## Helpers
 
 - `node scripts/make_sample_data.mjs` rebuilds the demo data.

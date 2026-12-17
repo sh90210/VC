@@ -2,6 +2,7 @@
 import { SPORTS, VIEWS } from './config.js';
 import { h, icon, ballSvg, timeAgo } from './ui.js';
 import { createGolfStore } from './golf-data.js';
+import { load as loadQuiz, todayKey, correctCount, PER_DAY } from './quiz/daily.js';
 
 const app = document.getElementById('app');
 const cache = new Map(); // soccer competition id -> { data, loadedAt }
@@ -62,6 +63,13 @@ function leaveComp() {
 }
 
 // ---------- Home ----------
+function quizTileInfo(comp) {
+  const day = loadQuiz().days[todayKey()];
+  if (day && day.done) return h('p', {}, `Today: ${correctCount(day)}/${day.questions.length} ✅ · New quiz tomorrow`);
+  if (day && day.picks.length) return h('p', {}, `Keep going! ${day.picks.length} of ${day.questions.length} done`);
+  return h('p', {}, comp.blurb || `${PER_DAY} new questions every day`);
+}
+
 function golfTileInfo(comp) {
   const info = h('p', {}, comp.blurb);
   const store = golfStore(comp);
@@ -69,7 +77,8 @@ function golfTileInfo(comp) {
     const b = store.state.board;
     if (!b) return;
     const fresh = store.state.meta && Date.now() - Date.parse(store.state.meta.updated) < 3 * 3600 * 1000;
-    info.replaceChildren(b.event.name, ' ', b.event.phase === 'live' && fresh ? h('span', { class: 'live-tag' }, h('i', { class: 'pulse' }), 'Live') : null);
+    const tag = b.event.phase === 'live' && fresh ? h('span', { class: 'live-tag' }, h('i', { class: 'pulse' }), 'Live') : '';
+    info.replaceChildren(b.event.name, ' ', tag);
   };
   if (store.state.board) fill(); else store.loadSnapshot().then(fill);
   return info;
@@ -89,8 +98,8 @@ function renderHome() {
       SPORTS.map((sport) => h('section', { class: 'section' },
         h('div', { class: 'section-head' }, h('h2', {}, `${sport.emoji} ${sport.name}`)),
         sport.competitions.map((comp) => h('a', { class: 'sticker comp-tile', href: `#/${sport.id}/${comp.id}/${Object.keys(comp.views)[0]}` },
-          h('span', { class: `logo ${comp.kind}` }, comp.kind === 'golf' ? icon('flag') : ballSvg()),
-          h('div', {}, h('h3', {}, comp.name), comp.kind === 'golf' ? golfTileInfo(comp) : h('p', {}, comp.blurb)))))),
+          h('span', { class: `logo ${comp.kind}` }, comp.kind === 'golf' ? icon('flag') : comp.kind === 'quiz' ? icon('quiz') : ballSvg()),
+          h('div', {}, h('h3', {}, comp.name), comp.kind === 'golf' ? golfTileInfo(comp) : comp.kind === 'quiz' ? quizTileInfo(comp) : h('p', {}, comp.blurb)))))),
       h('div', { class: 'section' }, h('div', { class: 'soon-tile' }, 'More sports can be added here.'))));
 }
 
@@ -117,7 +126,9 @@ async function renderComp(sport, comp, viewId, param, force = false) {
   if (!shell || shell.comp !== comp) {
     leaveComp();
     shell = buildShell(sport, comp);
-    if (golf) {
+    if (comp.kind === 'quiz') {
+      shell.refreshBtn.hidden = true;
+    } else if (golf) {
       const store = golfStore(comp);
       shell.refreshBtn.addEventListener('click', () => store.refresh());
       shell.offs.push(store.subscribe((s) => shell && shell.refreshBtn.classList.toggle('spin', !!s.loading)));
@@ -131,6 +142,19 @@ async function renderComp(sport, comp, viewId, param, force = false) {
   document.title = `${VIEWS[viewId].label} · ${comp.name}`;
   runCleanups();
   const go = (v, p) => { location.hash = `#/${sport.id}/${comp.id}/${v}${p ? `/${p}` : ''}`; };
+
+  if (comp.kind === 'quiz') {
+    try {
+      const mod = await import(`./views/${comp.views[viewId]}.js`);
+      if (mine !== token) return;
+      shell.main.replaceChildren(mod.default({ comp, go, onLeave }));
+      window.scrollTo(0, 0);
+    } catch (err) {
+      console.error(err);
+      if (mine === token) shell.main.replaceChildren(errorCard(() => renderComp(sport, comp, viewId, param, true)));
+    }
+    return;
+  }
 
   if (golf) {
     try {
@@ -181,6 +205,7 @@ route();
 // When the app comes back to the screen: golf asks for fresh scores, soccer refreshes if it has been a while.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !shell) return;
+  if (shell.comp.kind === 'quiz') return;
   if (shell.comp.kind === 'golf') { golfStore(shell.comp).wake(); return; }
   const hit = cache.get(shell.comp.id);
   if (hit && Date.now() - hit.loadedAt > 5 * 60 * 1000) renderComp(shell.sport, shell.comp, shell.viewId, undefined, true);

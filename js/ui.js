@@ -29,6 +29,8 @@ const ICONS = {
   flag: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20.5 4v7h-7"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.6"/><path d="M12 17h.01"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.6 4M16 6h3.5a3 3 0 0 1-3.6 4M12 13v4M8.5 20h7M10 17h4"/>',
 };
 
 export function icon(name) {

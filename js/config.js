@@ -13,6 +13,8 @@ export const VIEWS = {
   live: { label: 'Live', icon: 'live' },
   schedule: { label: 'Schedule', icon: 'calendar' },
   course: { label: 'Course', icon: 'flag' },
+  play: { label: 'Quiz', icon: 'quiz' },
+  scores: { label: 'My Scores', icon: 'trophy' },
 };
 
 export const SPORTS = [
@@ -50,6 +52,13 @@ export const SPORTS = [
           { key: 'sf', label: 'Semi-finals', ties: 2 },
           { key: 'final', label: 'Final', ties: 1 },
         ],
+      },
+      {
+        id: 'quiz',
+        kind: 'quiz',
+        name: 'Soccer Quiz',
+        blurb: '20 new questions every day',
+        views: { play: 'quiz/play', scores: 'quiz/scores' },
       },
     ],
   },
