@@ -13,6 +13,7 @@ export const VIEWS = {
   live: { label: 'Live', icon: 'live' },
   schedule: { label: 'Schedule', icon: 'calendar' },
   course: { label: 'Course', icon: 'flag' },
+  match: { label: 'Game', icon: 'ball', hidden: true },
   play: { label: 'Quiz', icon: 'quiz' },
   scores: { label: 'My Scores', icon: 'trophy' },
 };
@@ -37,6 +38,7 @@ export const SPORTS = [
           table: 'soccer/table',
           stats: 'soccer/stats',
           bracket: 'soccer/bracket',
+          match: 'soccer/match',
         },
         // Table colours: the places each colour covers and what they mean.
         zones: [

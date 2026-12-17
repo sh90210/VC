@@ -33,11 +33,23 @@ export function matchRow(m) {
   const label = finished || live
     ? `${teamName(m.home)} ${hs}, ${teamName(m.away)} ${as}`
     : `${teamName(m.home)} against ${teamName(m.away)}`;
-  return h('div', { class: 'match', role: 'group', 'aria-label': label },
+  const goals = (side) => (m.events || []).filter((e) => e.side === side && ['goal', 'pen', 'og'].includes(e.kind))
+    .map((e) => `${lastName(e.who)} ${e.min}${e.kind === 'pen' ? ' (P)' : e.kind === 'og' ? ' (OG)' : ''}`);
+  const hg = goals('home'), ag = goals('away');
+  const [sport, comp] = location.hash.replace(/^#\/?/, '').split('/');
+  return h('a', { class: 'match', href: `#/${sport}/${comp}/match/${m.id}`, 'aria-label': `${label}. Open game` },
     h('div', { class: `team home${finished && hs > as ? ' win' : ''}` }, h('span', { class: 'name' }, teamName(m.home)), crest(m.home, 26)),
     center,
-    h('div', { class: `team away${finished && as > hs ? ' win' : ''}` }, crest(m.away, 26), h('span', { class: 'name' }, teamName(m.away))));
+    h('div', { class: `team away${finished && as > hs ? ' win' : ''}` }, crest(m.away, 26), h('span', { class: 'name' }, teamName(m.away))),
+    (hg.length || ag.length) ? h('div', { class: 'scorers home' }, hg.join(', ')) : null,
+    (hg.length || ag.length) ? h('div', {}) : null,
+    (hg.length || ag.length) ? h('div', { class: 'scorers away' }, ag.join(', ')) : null);
 }
+
+const lastName = (name) => {
+  const parts = String(name || '').trim().split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
+};
 
 // A team's last results, oldest first: ['W', 'D', 'L', ...]
 export function formFor(matches, teamId, n = 5) {

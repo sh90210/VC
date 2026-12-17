@@ -8,7 +8,7 @@ const SHELL = [
   'js/app.js', 'js/config.js', 'js/ui.js', 'js/favs.js', 'js/golf-data.js',
   'js/views/golf/live.js', 'js/views/golf/schedule.js', 'js/views/golf/course.js', 'js/views/golf/stats.js',
   'js/views/soccer/common.js', 'js/views/soccer/overview.js', 'js/views/soccer/results.js',
-  'js/views/soccer/table.js', 'js/views/soccer/stats.js', 'js/views/soccer/bracket.js',
+  'js/views/soccer/table.js', 'js/views/soccer/stats.js', 'js/views/soccer/bracket.js', 'js/views/soccer/match.js',
   'js/quiz/bank.js', 'js/quiz/daily.js', 'js/views/quiz/play.js', 'js/views/quiz/scores.js',
   'icons/icon.svg',
 ];
