@@ -104,6 +104,167 @@ async function footDataAdapter(source) {
 
 const ADAPTERS = { 'football-data': footDataAdapter };
 
+// ---------- ESPN extras: goal scorers, cards, stadium, lineups, team stats, highlights ----------
+// football-data.org gives the table and scores; ESPN's free feed adds match details.
+// Each game is matched to ESPN's by date + team names. Anything that fails is simply left out.
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions';
+const espnGet = async (url) => {
+  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return res.json();
+};
+const STOP = new Set(['fc', 'cf', 'kv', 'ac', 'sc', 'afc', 'pae', 'club', 'de', 'the', 'sk', 'fk', 'sv', 'vfb', 'vfl', 'rc', 'as', 'ssc', 'us', 'cd', 'sl', 'bv', 'borussia', 'calcio', 'milano', 'and', '1', '04', '09']);
+const ALIAS = { internazionale: 'inter', 'paris saint germain': 'psg', 'manchester united': 'man utd', 'manchester city': 'man city' };
+function words(...names) {
+  const out = new Set();
+  for (const n of names) {
+    if (!n) continue;
+    let t = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+    for (const [k, v] of Object.entries(ALIAS)) if (t.includes(k)) t += ` ${v}`;
+    t.split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w)).forEach((w) => out.add(w.replace(/ø/g, 'o')));
+  }
+  return out;
+}
+const overlap = (a, b) => [...a].filter((w) => b.has(w)).length;
+
+function eventsFromDetails(details, homeId) {
+  return (details || []).map((d) => {
+    const t = (d.type && d.type.text) || '';
+    let kind = null;
+    if (d.redCard) kind = 'red';
+    else if (d.yellowCard) kind = 'yellow';
+    else if (d.scoringPlay && !d.shootout) kind = d.ownGoal ? 'og' : d.penaltyKick ? 'pen' : 'goal';
+    if (!kind) return null;
+    const who = d.athletesInvolved && d.athletesInvolved[0];
+    return {
+      kind, min: (d.clock && d.clock.displayValue) || '', side: d.team && String(d.team.id) === String(homeId) ? 'home' : 'away',
+      who: who ? who.displayName : t,
+    };
+  }).filter(Boolean);
+}
+
+function stat(list, name) {
+  const s = (list || []).find((x) => x.name === name);
+  return s ? s.displayValue : null;
+}
+
+function detailFromSummary(sum, ev) {
+  const teams = (sum.boxscore && sum.boxscore.teams) || [];
+  const comp = ev.competitions[0];
+  const homeEspn = comp.competitors.find((c) => c.homeAway === 'home');
+  const sideOf = (teamId) => (String(teamId) === String(homeEspn.team.id) ? 'home' : 'away');
+  const STATS = [
+    ['possessionPct', 'Ball possession', '%'], ['totalShots', 'Shots', ''], ['shotsOnTarget', 'Shots on target', ''],
+    ['wonCorners', 'Corners', ''], ['saves', 'Saves', ''], ['foulsCommitted', 'Fouls', ''], ['offsides', 'Offsides', ''],
+  ];
+  const stats = {};
+  for (const t of teams) {
+    const side = sideOf(t.team && t.team.id);
+    for (const [name] of STATS) {
+      const v = stat(t.statistics, name);
+      if (v != null) (stats[name] ||= { home: null, away: null })[side] = v;
+    }
+  }
+  const statRows = STATS.filter(([n]) => stats[n] && stats[n].home != null && stats[n].away != null)
+    .map(([n, label, unit]) => ({ label, unit, home: stats[n].home, away: stats[n].away }));
+
+  const lineups = {};
+  for (const r of sum.rosters || []) {
+    const side = r.homeAway === 'home' || r.homeAway === 'away' ? r.homeAway : sideOf(r.team && r.team.id);
+    const players = (r.roster || []).map((p) => ({
+      name: (p.athlete && (p.athlete.displayName || p.athlete.shortName)) || '',
+      no: p.jersey || '',
+      pos: (p.position && p.position.abbreviation) || '',
+      starter: !!p.starter,
+      off: !!p.subbedOut,
+      on: !!p.subbedIn,
+    })).filter((p) => p.name);
+    if (players.length) lineups[side] = { formation: r.formation || '', players };
+  }
+
+  const videos = (sum.videos || []).map((v) => ({
+    title: v.headline || v.title || 'Highlights',
+    url: (v.links && v.links.web && v.links.web.href) || null,
+    secs: v.duration || null,
+  })).filter((v) => v.url).slice(0, 3);
+
+  const gi = sum.gameInfo || {};
+  const refs = (gi.officials || []).map((o) => o.displayName || o.fullName).filter(Boolean);
+  return { stats: statRows, lineups, videos, referee: refs[0] || null };
+}
+
+async function espnExtras(result, out) {
+  const matches = result.matches;
+  const dates = [...new Set(matches.filter((m) => m.status !== 'upcoming' || Date.parse(m.utc) - Date.now() < 3 * 86400000)
+    .map((m) => m.utc.slice(0, 10).replace(/-/g, '')))];
+  const events = [];
+  for (const d of dates) {
+    try {
+      const sb = await espnGet(`${ESPN}/scoreboard?dates=${d}&limit=100`);
+      events.push(...(sb.events || []));
+    } catch (err) { console.warn(`  ESPN scoreboard ${d}: ${err.message}`); }
+  }
+  let matched = 0, detailed = 0, sampleLogged = false;
+  await mkdir(`${out}/match`, { recursive: true });
+  const jobs = [];
+  for (const m of matches) {
+    const day = m.utc.slice(0, 10);
+    const hw = words(m.home.name, m.home.short), aw = words(m.away.name, m.away.short);
+    let ev = null, best = 0;
+    for (const e of events) {
+      const c = e.competitions && e.competitions[0];
+      if (!c || Math.abs(Date.parse(e.date) - Date.parse(m.utc)) > 36 * 3600 * 1000) continue;
+      const h = c.competitors.find((x) => x.homeAway === 'home'), a = c.competitors.find((x) => x.homeAway === 'away');
+      if (!h || !a) continue;
+      const sh = overlap(hw, words(h.team.displayName, h.team.shortDisplayName, h.team.name));
+      const sa = overlap(aw, words(a.team.displayName, a.team.shortDisplayName, a.team.name));
+      if (sh > 0 && sa > 0 && sh + sa > best) { best = sh + sa; ev = e; }
+    }
+    if (!ev) continue;
+    matched++;
+    const c = ev.competitions[0];
+    const h = c.competitors.find((x) => x.homeAway === 'home'), a = c.competitors.find((x) => x.homeAway === 'away');
+    if (!m.home.crest && h.team.logo) m.home.crest = h.team.logo;
+    if (!m.away.crest && a.team.logo) m.away.crest = a.team.logo;
+    m.espn = String(ev.id);
+    const v = c.venue || {};
+    if (v.fullName) m.venue = [v.fullName, v.address && v.address.city].filter(Boolean).join(', ');
+    if (c.attendance) m.crowd = c.attendance;
+    const evs = eventsFromDetails(c.details, h.team.id);
+    if (evs.length) m.events = evs;
+    const recap = (c.headlines || []).find((x) => x.description);
+    if (recap && m.status === 'finished') m.recap = recap.description;
+    const hl = (ev.links || []).find((l) => (l.rel || []).includes('highlights'));
+    if (hl && hl.href) m.espnHighlights = hl.href;
+
+    if (m.status === 'finished' || m.status === 'live') {
+      jobs.push(async () => {
+        try {
+          const sum = await espnGet(`${ESPN}/summary?event=${ev.id}`);
+          if (!sampleLogged) {
+            sampleLogged = true;
+            console.log('  ESPN summary keys:', Object.keys(sum).join(', '));
+            const r0 = (sum.rosters || [])[0];
+            if (r0) console.log('  roster sample:', JSON.stringify({ ...r0, roster: (r0.roster || []).slice(0, 1) }).slice(0, 700));
+            console.log('  stat names:', ((sum.boxscore?.teams?.[0]?.statistics) || []).map((s) => s.name).join(','));
+            console.log('  video sample:', JSON.stringify((sum.videos || [])[0] || null).slice(0, 500));
+            console.log('  officials:', JSON.stringify(sum.gameInfo?.officials || null).slice(0, 200));
+          }
+          const det = detailFromSummary(sum, ev);
+          await writeFile(`${out}/match/${m.id}.json`, JSON.stringify(det) + '\n');
+          m.hasDetail = true;
+          detailed++;
+        } catch (err) { console.warn(`  ESPN summary ${ev.id}: ${err.message}`); }
+      });
+    }
+  }
+  // A few at a time, to be polite to ESPN.
+  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map((j) => j()));
+  console.log(`  ESPN: ${events.length} events on ${dates.length} days, matched ${matched}/${matches.length} games, details for ${detailed}.`);
+  const missing = matches.filter((m) => !m.espn && m.status === 'finished').slice(0, 5).map((m) => `${m.home.name} v ${m.away.name}`);
+  if (missing.length) console.log('  Not matched (sample):', missing.join(' | '));
+}
+
 // ---------- run ----------
 if (!TOKEN) {
   console.log('No FOOTBALL_DATA_TOKEN set. Keeping the demo data.');
@@ -116,6 +277,7 @@ for (const source of SOURCES) {
     const result = await ADAPTERS[source.adapter](source);
     if (!result.standings.length || !result.matches.length) throw new Error('the service sent back no table or no games');
     await mkdir(source.out, { recursive: true });
+    try { await espnExtras(result, source.out); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
     for (const name of ['meta', 'standings', 'matches', 'scorers']) {
       await writeFile(`${source.out}/${name}.json`, JSON.stringify(result[name]) + '\n');
     }
