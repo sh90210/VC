@@ -1,6 +1,7 @@
 // One-off probe: finds channel IDs and prints recent video titles from YouTube's public feeds.
-const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9' };
-for (const handle of ['ChampionsLeague', 'SPOTV', 'spotvnow', 'CBSSportsGolazo']) {
+const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9', Cookie: 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg' };
+for (const u of ['https://www.youtube.com/feeds/videos.xml?user=ChampionsLeague','https://www.youtube.com/feeds/videos.xml?user=UEFA']) { const r = await fetch(u,{headers:UA}); const x = await r.text(); console.log('\n###', u, r.status, (x.match(/<yt:channelId>([^<]*)/)||[])[1], [...x.matchAll(/<title>([^<]*)<\/title>/g)].slice(0,6).map(m=>m[1]).join(' | ')); }
+for (const handle of ['ChampionsLeague', 'UEFA', 'SPOTVFOOTBALL', 'spotvfootball']) {
   try {
     const html = await (await fetch(`https://www.youtube.com/@${handle}`, { headers: UA })).text();
     const id = (html.match(/"externalId":"(UC[\w-]{22})"/) || html.match(/channel\/(UC[\w-]{22})/) || [])[1];
