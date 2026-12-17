@@ -34,6 +34,9 @@ jobs:
         env:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
 
+      - name: Probe YouTube (temporary)
+        run: node scripts/probe-youtube.mjs || true
+
       - name: Fetch golf scores
         run: node scripts/update-golf.mjs
 
