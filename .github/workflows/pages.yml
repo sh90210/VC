@@ -3,6 +3,7 @@ name: Update scores and publish
 on:
   push:
     branches: [main]
+  pull_request: # a pull request only checks that the site builds; it never publishes
   schedule:
     - cron: "17 * * * *" # once an hour, at 17 minutes past
   workflow_dispatch: # lets you press "Run workflow" by hand
@@ -12,16 +13,17 @@ permissions:
   pages: write
   id-token: write
 
+# One publish at a time. A newer run waits for the one in progress to finish
+# instead of cancelling it halfway through a deploy (GitHub's recommended setting).
+# Pull request checks get their own lane so they never hold up the live site.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  publish:
+  # Step 1: fetch the scores and package the site.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,5 +53,17 @@ jobs:
         with:
           path: _site
 
+  # Step 2: publish the package from step 1. Running this as its own job means
+  # GitHub has finished registering the upload before the deploy looks for it.
+  # In the old single-job setup the deploy sometimes looked too soon and failed
+  # with "No artifacts named github-pages were found".
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
