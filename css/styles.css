@@ -465,3 +465,8 @@ a.match:active { background: #f1f5ff; }
 .mx-count { text-align: center; font-size: 1.1rem; }
 .mx-other { display: grid; gap: 2px; padding: 10px 12px; }
 .mx-other span { font-size: 0.82rem; }
+.mx-yt { display: grid; gap: 0; }
+.mx-yt small { font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+.mx-yt.ko { background: var(--sun); }
+.mx-yt.search { background: #fff; }
+.vid-tag { font-size: 0.7rem; }

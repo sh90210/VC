@@ -32,6 +32,16 @@ GitHub pauses scheduled runs after 60 days without any activity in the repo; pre
 4. Add a line to `SOURCES` in `scripts/update-data.mjs` (or a new adapter for a different data service).
 5. Add the new screen files to the `SHELL` list in `sw.js` so they work offline.
 
+## Game pages and highlights
+
+- Tap any Champions League game to open its page: badges, stadium and crowd, goals and cards by minute,
+  team stats, line-ups, and highlight buttons. Upcoming games show a countdown, table position and form.
+- Match details come from ESPN's free soccer feed (`espnExtras` in `scripts/update-data.mjs`), one file per game in `data/ucl/match/`.
+- Highlights (`scripts/highlights.mjs`): English first from CBS Sports Golazo (official US broadcaster),
+  then Korean from SPOTV (official Korean broadcaster). UEFA's own channel doesn't post full UCL highlights.
+  YouTube's free feeds only show each channel's newest videos, so highlights are found for games from
+  now on; older games get a YouTube search button instead. If a new team joins, add its Korean name to `KO`.
+
 ## Soccer Quiz
 
 - Home > Soccer > **Soccer Quiz**: 20 questions a day, new set at midnight Korea time.

@@ -8,6 +8,7 @@
 // To add another competition from the same service, add a line to SOURCES.
 // To add a different data service, write another adapter like footDataAdapter below.
 import { mkdir, writeFile } from 'node:fs/promises';
+import { findHighlights } from './highlights.mjs';
 
 const TOKEN = process.env.FOOTBALL_DATA_TOKEN;
 
@@ -278,6 +279,7 @@ for (const source of SOURCES) {
     if (!result.standings.length || !result.matches.length) throw new Error('the service sent back no table or no games');
     await mkdir(source.out, { recursive: true });
     try { await espnExtras(result, source.out); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
+    try { await findHighlights(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
     for (const name of ['meta', 'standings', 'matches', 'scorers']) {
       await writeFile(`${source.out}/${name}.json`, JSON.stringify(result[name]) + '\n');
     }

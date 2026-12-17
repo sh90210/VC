@@ -10,11 +10,8 @@ const minuteNum = (m) => {
   return a + b / 100;
 };
 
-function youtubeLink(m) {
-  const year = new Date(m.utc).getFullYear();
-  const q = `${m.home.name} vs ${m.away.name} highlights Champions League ${year}`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
-}
+const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+const watch = (id) => `https://www.youtube.com/watch?v=${id}`;
 
 function hero(m) {
   const done = m.status === 'finished', live = m.status === 'live';
@@ -54,12 +51,18 @@ function timeline(m) {
 
 function highlights(m, det) {
   if (m.status !== 'finished') return null;
-  const vids = (det && det.videos) || [];
+  const v = m.video || {};
+  const link = (href, cls, main, small) => h('a', { class: `btn mx-yt ${cls}`, href, target: '_blank', rel: 'noopener' },
+    h('span', {}, main), small && h('small', {}, small));
+  const en = v.en
+    ? link(watch(v.en.id), 'en', '▶ Watch highlights', `English · ${v.en.channel}`)
+    : link(yt(`${m.home.short || m.home.name} vs ${m.away.short || m.away.name} extended highlights CBS Sports Golazo`), 'en search', '🔎 Find English highlights', 'Searches YouTube');
+  const koQ = m.home.ko && m.away.ko ? `${m.home.ko} vs ${m.away.ko} 하이라이트 SPOTV` : `${m.home.name} ${m.away.name} 하이라이트 SPOTV`;
+  const ko = v.ko
+    ? link(watch(v.ko.id), 'ko', '▶ 하이라이트 보기', `한국어 · ${v.ko.channel}`)
+    : link(yt(koQ), 'ko search', '🔎 한국어 하이라이트 찾기', 'YouTube 검색');
   return section('Watch highlights',
-    h('div', { class: 'sticker mx-hl' },
-      h('a', { class: 'btn mx-yt', href: youtubeLink(m), target: '_blank', rel: 'noopener' }, '▶ Find highlights on YouTube'),
-      vids.map((v) => h('a', { class: 'mx-vid', href: v.url, target: '_blank', rel: 'noopener' }, `🎬 ${v.title}`)),
-      m.espnHighlights && !vids.length && h('a', { class: 'mx-vid', href: m.espnHighlights, target: '_blank', rel: 'noopener' }, '🎬 ESPN highlights'),
+    h('div', { class: 'sticker mx-hl' }, en, ko,
       h('p', { class: 'mx-note' }, 'Ask a grown-up before opening videos.')));
 }
 
