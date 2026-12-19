@@ -211,6 +211,23 @@ document.addEventListener('visibilitychange', () => {
   if (hit && Date.now() - hit.loadedAt > 5 * 60 * 1000) renderComp(shell.sport, shell.comp, shell.viewId, undefined, true);
 });
 
+// Updates: the service worker (sw.js) gets a new number on every deploy. When a newer one takes over,
+// reload once so the new version shows straight away instead of on the next open.
+// Also ask for an update whenever the app comes back to the screen, since an installed app
+// can sit open in the background for days.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const hadWorker = !!navigator.serviceWorker.controller; // false on the very first visit: nothing to reload
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadWorker || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
+  });
 }
