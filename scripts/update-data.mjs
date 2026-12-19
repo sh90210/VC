@@ -14,10 +14,10 @@ import { findClubHighlights } from './club-highlights.mjs';
 const TOKEN = process.env.FOOTBALL_DATA_TOKEN;
 
 // espn: ESPN's name for the league (for goal scorers, lineups and stats).
-// highlights: where to look for YouTube highlight videos ('broadcasters' or 'clubs').
+// highlights: where to look for YouTube highlight videos: TV broadcasters' channels, the clubs' own channels, or both.
 const SOURCES = [
-  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl', espn: 'uefa.champions', highlights: 'broadcasters' },
-  { id: 'pl', adapter: 'football-data', code: 'PL', out: 'data/pl', espn: 'eng.1', highlights: 'clubs' },
+  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl', espn: 'uefa.champions', highlights: ['broadcasters', 'clubs'] },
+  { id: 'pl', adapter: 'football-data', code: 'PL', out: 'data/pl', espn: 'eng.1', highlights: ['clubs'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -285,9 +285,9 @@ for (const [i, source] of SOURCES.entries()) {
     if (!result.standings.length || !result.matches.length) throw new Error('the service sent back no table or no games');
     await mkdir(source.out, { recursive: true });
     try { await espnExtras(result, source.out, source.espn); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
-    if (source.highlights) {
-      const find = source.highlights === 'clubs' ? findClubHighlights : findHighlights;
-      try { await find(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
+    for (const where of source.highlights || []) {
+      const find = where === 'clubs' ? findClubHighlights : findHighlights;
+      try { await find(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights (${where}) skipped: ${err.message}`); }
     }
     for (const name of ['meta', 'standings', 'matches', 'scorers']) {
       await writeFile(`${source.out}/${name}.json`, JSON.stringify(result[name]) + '\n');

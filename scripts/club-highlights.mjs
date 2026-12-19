@@ -1,4 +1,4 @@
-// Finds official highlight videos for Premier League games on the clubs' own YouTube channels.
+// Finds official highlight videos on the clubs' own YouTube channels (Premier League and Champions League).
 // Each club posts its own games' highlights, usually within a day, with the home team named first
 // ("Crystal Palace 2-1 Man Utd | Highlights"). A game is covered if either club has a channel here.
 //
@@ -31,10 +31,41 @@ const CLUBS = [
   [/southampton/i, 'UCxvXjfiIHQ2O6saVx_ZFqnw', ['saints']],
   [/burnley/i, 'UChvUXuSDeEFSQZS8GcPMtkg', ['clarets']],
   [/middlesbrough/i, 'UCdXWsJhkXzx5hFJGcxjy_5Q', ['boro']],
+  // Champions League clubs from other countries. Titles may be in the club's own language.
+  [/real madrid/i, 'UCWV3obpZVGgJ3j9FVhEjF2Q', ['madrid']],
+  [/barcelona/i, 'UC14UlmYlSNiQCBe9Eookf_A', ['barca']],
+  [/atl[eé]tico/i, 'UCuzKFwdh7z2GHcIOX_tXgxA', ['atleti']],
+  [/villarreal/i, 'UC0MLWyQ0L7uEZY8wbkDSTkw', []],
+  [/paris saint/i, 'UCt9a_qP9CqHCNwilf-iULag', ['paris']],
+  [/lille/i, 'UCae9u1pNGzaklyZC8OKkeCQ', ['losc']],
+  [/lens/i, 'UCE-f1Taamum6q2S-Ve4koSw', ['rcl']],
+  [/monaco/i, 'UCHy548EHHX9f-ETJlm18Jiw', []],
+  [/bayern/i, 'UCZkcxFIsqW5htimoUQKA0iA', ['fcb']],
+  [/dortmund/i, 'UCK8rTVgp3-MebXkmeJcQb1Q', ['bvb']],
+  [/leipzig/i, 'UCkZwB4IGoNBvRmVT2gaO4XA', ['rbl']],
+  [/stuttgart/i, 'UCNjHTx_URHNiZvjW-uzIf4Q', ['vfb']],
+  [/frankfurt/i, 'UCDFp4bscTFm8hYxCBx-tIXg', ['sge']],
+  [/internazionale|^inter\b/i, 'UCvXzEblUa0cfny4HAJ_ZOWw', []],
+  [/^(ac )?milan\b/i, 'UCKcx1uK38H4AOkmfv4ywlrg', []],
+  [/juventus/i, 'UCLzKhsxrExAC6yAdtZ-BOWw', ['juve']],
+  [/napoli/i, 'UCTnCzHi0P6MH83er5OfZbzQ', []],
+  [/atalanta/i, 'UC0R-isVeRhMDe3vFTWP5Spg', []],
+  [/como/i, 'UCCSgBfz78cc9JmIN7a7MCSg', []],
+  [/benfica/i, 'UC8zrah5cNf2c3jKKeD_Z3fw', []],
+  [/sporting/i, 'UCnJj6L93JX3Jrhzv81ayywA', []],
+  [/porto/i, 'UCQegzQwEExHgXvm_yHptzQg', []],
+  [/^psv/i, 'UC_2ynsXrRrKP8zYrU7Hc06A', []],
+  [/feyenoord/i, 'UCg_DGzRRIQlXpHxCrMMiAIQ', []],
+  [/ajax/i, 'UCGpf7WX7R1one-NwOvg_PbQ', []],
+  [/galatasaray/i, 'UCQpeujIamj2ZOKXZnrxTRhA', []],
+  [/fenerbah/i, 'UCgqlho3-8a6FmDqQm7Q6gJw', []],
+  [/aek/i, 'UCX8HprRO1BYnQ6Mu2nB9VsQ', []],
+  [/celtic/i, 'UCBN-bb-hE7jYlcp4exwXRsQ', []],
 ];
 
 // Words that can name another club too, so they only count as a club's name on its own channel.
-const SHARED = new Set(['city', 'united', 'town', 'albion', 'hove', 'and', 'afc', 'fc', 'the', 'county', 'rovers', 'wanderers', 'athletic']);
+const SHARED = new Set(['city', 'united', 'town', 'albion', 'hove', 'and', 'afc', 'fc', 'the', 'county', 'rovers', 'wanderers', 'athletic',
+  'real', 'club', 'clube', 'sport', 'lisboa', 'portugal', 'milano', 'calcio', 'racing', 'rotterdam', 'madrid', 'paris', 'saint', 'germain', 'borussia', 'olympique']);
 const SPECIAL = [
   [/manchester city/i, ['manchester city', 'man city']],
   [/manchester united/i, ['manchester united', 'man united', 'man utd']],
@@ -43,6 +74,15 @@ const SPECIAL = [
   [/wolverhampton/i, ['wolverhampton', 'wolves']],
   [/brighton/i, ['brighton']],
   [/west ham/i, ['west ham']],
+  [/real madrid/i, ['real madrid']],
+  [/atl[eé]tico/i, ['atletico', 'atleti']],
+  [/real betis/i, ['betis']],
+  [/paris saint/i, ['psg', 'paris saint germain', 'paris sg']],
+  [/internazionale/i, ['inter', 'internazionale']],
+  [/^(ac )?milan\b/i, ['ac milan', 'milan']],
+  [/sporting/i, ['sporting']],
+  [/dortmund/i, ['dortmund', 'bvb']],
+  [/bayern/i, ['bayern']],
 ];
 
 // The words that name a team in a title.
@@ -68,12 +108,16 @@ const at = (title, words) => Math.min(...words.map((w) => {
 }), Infinity);
 
 const NOT_FIRST_TEAM = /\b(u\d\d|u-\d\d|under ?\d\d|women|wsl|pl2|premier league 2|academy|next gen|youth|international cup|press conference|preview|matchday live|build-up|reaction|uncut|tunnel|unseen|behind the scenes|all access|inside|interview|pitchside|fan cam)\b|#shorts/;
-const isHighlights = (t) => !NOT_FIRST_TEAM.test(t) && (/highlights?\b/.test(t) || /\d+\s*[-–]\s*\d+/.test(t));
+// "Highlights" in English, Spanish, French, Italian, Portuguese, Dutch, German and Turkish, or a score like 2-1 or 2:1.
+const HL_WORD = /highlights?\b|resumen|resume|sintesi|melhores momentos|samenvatting|zusammenfassung|ozet/;
+const isHighlights = (t) => !NOT_FIRST_TEAM.test(t) && (HL_WORD.test(t) || /\d+\s*[-–:]\s*\d+/.test(t));
 
-const rank = (title) => { const t = norm(title); return (/highlights?\b/.test(t) ? 2 : 0) + (/extended/.test(t) ? 0 : 1); };
+const rank = (title) => { const t = norm(title); return (HL_WORD.test(t) ? 2 : 0) + (/extended/.test(t) ? 0 : 1); };
 
 export async function findClubHighlights(matches, out, { mkdir, writeFile }) {
   const known = await loadKnown(out);
+  // Keep what another search found earlier in this run (the Champions League also reads broadcasters).
+  for (const m of matches) if (m.video) known[m.id] = { ...known[m.id], ...m.video };
   const played = matches.filter((m) => m.status === 'finished' || m.status === 'live');
   let found = 0, read = 0;
   const clubs = CLUBS.filter(([re]) => played.some((m) => re.test(m.home.name) || re.test(m.away.name)));
