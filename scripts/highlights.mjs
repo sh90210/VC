@@ -72,7 +72,7 @@ const KO = [
   [/copenhagen|københavn/i, ['코펜하겐']],
 ];
 
-const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const STOP = new Set(['fc', 'cf', 'kv', 'ac', 'sc', 'afc', 'pae', 'club', 'de', 'sk', 'fk', 'rc', 'as', 'ssc', 'osc', 'cp', 'clube', 'portugal', 'milano', 'calcio', 'vfb', 'rb', 'sl']);
 function enWords(team) {
   const out = new Set();
@@ -95,13 +95,13 @@ const wordAt = (title, w) => {
 // Where a team's name first appears in the title, or -1.
 const enAt = (title, team) => Math.min(...[...enWords(team)].map((w) => wordAt(title, w)).filter((i) => i >= 0), Infinity);
 
-function koNames(team) {
+export function koNames(team) {
   const row = KO.find(([re]) => re.test(team.name) || re.test(team.short || ''));
   return row ? row[1] : [];
 }
 const koAt = (title, team) => Math.min(...koNames(team).map((k) => { const m = new RegExp(`(^|[\\s\\[\\]|｜(:·,])${k.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[\\s\\[\\]|｜):·,])`).exec(title); return m ? m.index : Infinity; }), Infinity);
 
-async function feed(channel) {
+export async function feed(channel) {
   const xml = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channel.id}`, { headers: UA })).text();
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => ({
     id: (e.match(/<yt:videoId>([^<]*)</) || [])[1],
@@ -115,17 +115,25 @@ function isHighlights(v, lang) {
   return /하이라이트/.test(v.title) && /(UCL|챔피언스리그|챔스)/i.test(v.title) && !/#shorts/i.test(v.title);
 }
 
-export async function findHighlights(matches, out, { mkdir, writeFile }) {
-  // What earlier runs found, from the live site.
-  let known = {};
+// What earlier runs found, from the live site. Tries twice, because a missed read would
+// otherwise publish an empty list and lose every video found before.
+export async function loadKnown(out) {
   const repo = process.env.GITHUB_REPOSITORY; // "owner/Repo"
-  if (repo) {
-    const [owner, name] = repo.split('/');
+  if (!repo) return {};
+  const [owner, name] = repo.split('/');
+  for (let i = 0; i < 2; i++) {
     try {
       const res = await fetch(`https://${owner.toLowerCase()}.github.io/${name}/${out}/highlights.json`, { cache: 'no-store' });
-      if (res.ok) known = await res.json();
-    } catch { /* first run: nothing yet */ }
+      if (res.status === 404) return {}; // first run: nothing yet
+      if (res.ok) return await res.json();
+    } catch { /* try again */ }
+    await new Promise((r) => setTimeout(r, 3000));
   }
+  return {};
+}
+
+export async function findHighlights(matches, out, { mkdir, writeFile }) {
+  const known = await loadKnown(out);
 
   let found = 0;
   for (const ch of CHANNELS) {

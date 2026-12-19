@@ -1,16 +1,19 @@
 # Score Hub
 
-A phone-friendly sports app (web app + installable PWA). It starts with the UEFA Champions League
-and is built so more sports can be added later.
+A phone-friendly sports app (web app + installable PWA). It covers the UEFA Champions League, the Premier League,
+a soccer quiz and golf, and is built so more sports can be added later.
 
 ## How it works
 
 - `index.html`, `css/`, `js/` are the app. It runs in the browser and needs no build step.
 - `data/<competition>/*.json` is the data the app reads (`meta`, `standings`, `matches`, `scorers`).
 - `scripts/update-data.mjs` downloads live data from football-data.org and writes those files.
-- `.github/workflows/pages.yml` runs that script once an hour, then publishes the site to GitHub Pages.
+- `.github/workflows/pages.yml` checks every 15 minutes whether games are on (`scripts/should-update.mjs`).
+  It fetches and publishes every hour from 1 hour before kick-off to 3 hours after, every 3 hours for
+  12 hours after games, every hour during golf tournaments, and once a day otherwise.
+  The kick-off times come from `data/schedule.json`, which each update writes (`scripts/write-schedule.mjs`).
   Your API token stays in a GitHub secret, never in the app.
-- The files already in `data/ucl/` are demo data, so the app works before live data is switched on.
+- The files already in `data/ucl/` and `data/pl/` are demo data, so the app works before live data is switched on.
 
 ## One-time setup
 

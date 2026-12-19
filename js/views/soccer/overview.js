@@ -12,7 +12,7 @@ export default function overview({ data, comp, go }) {
   let where = '';
   if (ref) {
     where = ref.stage === 'league' && comp.leagueMatchdays
-      ? `League phase · Matchday ${ref.matchday} of ${comp.leagueMatchdays}`
+      ? [comp.phaseLabel ?? 'League phase', `Matchday ${ref.matchday} of ${comp.leagueMatchdays}`].filter(Boolean).join(' · ')
       : roundLabel(ref);
   }
 

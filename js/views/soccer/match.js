@@ -49,15 +49,16 @@ function timeline(m) {
     null);
 }
 
-function highlights(m, det) {
+function highlights(m, det, comp) {
+  const search = comp.highlightSearch || { en: 'extended highlights CBS Sports Golazo', ko: '하이라이트 SPOTV' };
   if (m.status !== 'finished') return null;
   const v = m.video || {};
   const link = (href, cls, main, small) => h('a', { class: `btn mx-yt ${cls}`, href, target: '_blank', rel: 'noopener' },
     h('span', {}, main), small && h('small', {}, small));
   const en = v.en
     ? link(watch(v.en.id), 'en', '▶ Watch highlights', `English · ${v.en.channel}`)
-    : link(yt(`${m.home.short || m.home.name} vs ${m.away.short || m.away.name} extended highlights CBS Sports Golazo`), 'en search', '🔎 Find English highlights', 'Searches YouTube');
-  const koQ = m.home.ko && m.away.ko ? `${m.home.ko} vs ${m.away.ko} 하이라이트 SPOTV` : `${m.home.name} ${m.away.name} 하이라이트 SPOTV`;
+    : link(yt(`${m.home.short || m.home.name} vs ${m.away.short || m.away.name} ${search.en}`), 'en search', '🔎 Find English highlights', 'Searches YouTube');
+  const koQ = m.home.ko && m.away.ko ? `${m.home.ko} vs ${m.away.ko} ${search.ko}` : `${m.home.name} ${m.away.name} ${search.ko}`;
   const ko = v.ko
     ? link(watch(v.ko.id), 'ko', '▶ 하이라이트 보기', `한국어 · ${v.ko.channel}`)
     : link(yt(koQ), 'ko search', '🔎 한국어 하이라이트 찾기', 'YouTube 검색');
@@ -144,7 +145,7 @@ export default function match({ data, comp, param, go }) {
     const meet = sameTeams(m, data);
     wrap.replaceChildren(...[
       hero(m),
-      highlights(m, det),
+      highlights(m, det, comp),
       m.recap && section('Match story', h('div', { class: 'sticker' }, h('p', { class: 'mx-recap' }, m.recap))),
       timeline(m),
       statBars(det),
