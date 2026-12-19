@@ -30,6 +30,7 @@ export const SPORTS = [
         name: 'Champions League',
         blurb: 'The biggest club tournament in Europe',
         dataPath: 'data/ucl/',
+        espn: 'uefa.champions', // ESPN's name for it, for live scores during games
         leagueMatchdays: 8,
         // Which file draws each tab (paths are inside js/views/).
         views: {
@@ -61,6 +62,7 @@ export const SPORTS = [
         name: 'Premier League',
         blurb: 'The top league in England',
         dataPath: 'data/pl/',
+        espn: 'eng.1',
         leagueMatchdays: 38,
         phaseLabel: '',
         // Words added to a YouTube search when a game has no highlight video saved yet.

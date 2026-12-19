@@ -26,7 +26,7 @@ function hero(m) {
           done || live
             ? h('div', { class: `scorebox big${live ? ' live' : ''}` }, `${hs} – ${as}`)
             : h('div', { class: 'scorebox soon' }, fmtTime(m.utc)),
-          live && h('span', { class: 'sub live-tag' }, 'Live'),
+          live && h('span', { class: 'sub live-tag' }, m.clock || 'Live'),
           done && h('span', { class: 'sub' }, 'Full time'),
           m.pens && h('span', { class: 'sub' }, `${m.pens.home}–${m.pens.away} on penalties`)),
         side(m.away, done && as > hs)),
