@@ -67,8 +67,10 @@ const at = (title, words) => Math.min(...words.map((w) => {
   return m ? m.index : Infinity;
 }), Infinity);
 
-const NOT_FIRST_TEAM = /\b(u\d\d|u-\d\d|under ?\d\d|women|wsl|pl2|premier league 2|academy|next gen|youth|international cup|press conference|preview|matchday live|build-up|reaction)\b|#shorts/;
+const NOT_FIRST_TEAM = /\b(u\d\d|u-\d\d|under ?\d\d|women|wsl|pl2|premier league 2|academy|next gen|youth|international cup|press conference|preview|matchday live|build-up|reaction|uncut|tunnel|unseen|behind the scenes|all access|inside|interview|pitchside|fan cam)\b|#shorts/;
 const isHighlights = (t) => !NOT_FIRST_TEAM.test(t) && (/highlights?\b/.test(t) || /\d+\s*[-–]\s*\d+/.test(t));
+
+const rank = (title) => { const t = norm(title); return (/highlights?\b/.test(t) ? 2 : 0) + (/extended/.test(t) ? 0 : 1); };
 
 export async function findClubHighlights(matches, out, { mkdir, writeFile }) {
   const known = await loadKnown(out);
@@ -92,9 +94,9 @@ export async function findClubHighlights(matches, out, { mkdir, writeFile }) {
       });
       if (!m) continue;
       const slot = (known[m.id] ||= {});
-      const extended = /extended/.test(t);
-      // Keep the shorter, regular highlights when a club posts both.
-      if (slot.en && !(/extended/i.test(slot.en.title) && !extended)) continue;
+      // A title that says "highlights" beats one that only has the score, and the shorter
+      // regular highlights beat the extended ones.
+      if (slot.en && rank(v.title) <= rank(slot.en.title)) continue;
       if (!slot.en) { found++; console.log(`  Highlights: ${m.home.short} v ${m.away.short} <- ${v.title}`); }
       slot.en = { id: v.id, title: v.title, channel: clubName(m, re) };
     }
