@@ -62,7 +62,9 @@ export const SPORTS = [
         blurb: 'The top league in England',
         dataPath: 'data/pl/',
         leagueMatchdays: 38,
-        phaseLabel: '', // the whole season is one league, so the header just says "Matchday 17 of 38"
+        phaseLabel: '',
+        // Words added to a YouTube search when a game has no highlight video saved yet.
+        highlightSearch: { en: 'highlights Premier League', ko: '하이라이트 프리미어리그' }, // the whole season is one league, so the header just says "Matchday 17 of 38"
         views: {
           overview: 'soccer/overview',
           results: 'soccer/results',

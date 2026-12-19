@@ -9,14 +9,15 @@
 // To add a different data service, write another adapter like footDataAdapter below.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { findHighlights } from './highlights.mjs';
+import { findClubHighlights } from './club-highlights.mjs';
 
 const TOKEN = process.env.FOOTBALL_DATA_TOKEN;
 
 // espn: ESPN's name for the league (for goal scorers, lineups and stats).
-// highlights: look for YouTube highlight videos (only set up for the Champions League so far).
+// highlights: where to look for YouTube highlight videos ('broadcasters' or 'clubs').
 const SOURCES = [
-  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl', espn: 'uefa.champions', highlights: true },
-  { id: 'pl', adapter: 'football-data', code: 'PL', out: 'data/pl', espn: 'eng.1', highlights: false },
+  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl', espn: 'uefa.champions', highlights: 'broadcasters' },
+  { id: 'pl', adapter: 'football-data', code: 'PL', out: 'data/pl', espn: 'eng.1', highlights: 'clubs' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -285,7 +286,8 @@ for (const [i, source] of SOURCES.entries()) {
     await mkdir(source.out, { recursive: true });
     try { await espnExtras(result, source.out, source.espn); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
     if (source.highlights) {
-      try { await findHighlights(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
+      const find = source.highlights === 'clubs' ? findClubHighlights : findHighlights;
+      try { await find(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
     }
     for (const name of ['meta', 'standings', 'matches', 'scorers']) {
       await writeFile(`${source.out}/${name}.json`, JSON.stringify(result[name]) + '\n');
