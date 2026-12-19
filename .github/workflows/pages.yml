@@ -59,6 +59,11 @@ jobs:
         env:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
 
+      - name: Probe YouTube (temporary)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/probe-youtube.mjs
+
       - name: Fetch golf scores
         run: node scripts/update-golf.mjs
 
