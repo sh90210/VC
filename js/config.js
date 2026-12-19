@@ -56,6 +56,28 @@ export const SPORTS = [
         ],
       },
       {
+        id: 'pl',
+        kind: 'soccer',
+        name: 'Premier League',
+        blurb: 'The top league in England',
+        dataPath: 'data/pl/',
+        leagueMatchdays: 38,
+        phaseLabel: '', // the whole season is one league, so the header just says "Matchday 17 of 38"
+        views: {
+          overview: 'soccer/overview',
+          results: 'soccer/results',
+          table: 'soccer/table',
+          stats: 'soccer/stats',
+          match: 'soccer/match',
+        },
+        // Which places go where can change a little each season (cup winners, extra European spots).
+        zones: [
+          { from: 1, to: 4, tone: 'grass', title: 'Champions League', text: 'These teams play in the Champions League next season.' },
+          { from: 5, to: 17, tone: 'sun', title: 'Safe', text: 'These teams stay in the Premier League. Places 5 and 6 can also play in Europe.' },
+          { from: 18, to: 20, tone: 'coral', title: 'Going down', text: 'These teams drop to the Championship.' },
+        ],
+      },
+      {
         id: 'quiz',
         kind: 'quiz',
         name: 'Soccer Quiz',

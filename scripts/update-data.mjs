@@ -12,15 +12,18 @@ import { findHighlights } from './highlights.mjs';
 
 const TOKEN = process.env.FOOTBALL_DATA_TOKEN;
 
+// espn: ESPN's name for the league (for goal scorers, lineups and stats).
+// highlights: look for YouTube highlight videos (only set up for the Champions League so far).
 const SOURCES = [
-  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl' },
+  { id: 'ucl', adapter: 'football-data', code: 'CL', out: 'data/ucl', espn: 'uefa.champions', highlights: true },
+  { id: 'pl', adapter: 'football-data', code: 'PL', out: 'data/pl', espn: 'eng.1', highlights: false },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- football-data.org ----------
 const STAGES = {
-  LEAGUE_STAGE: 'league', GROUP_STAGE: 'league',
+  LEAGUE_STAGE: 'league', GROUP_STAGE: 'league', REGULAR_SEASON: 'league',
   PLAYOFFS: 'playoffs', KNOCKOUT_ROUND_PLAYOFFS: 'playoffs',
   LAST_16: 'r16', ROUND_OF_16: 'r16',
   QUARTER_FINALS: 'qf', SEMI_FINALS: 'sf', FINAL: 'final',
@@ -108,7 +111,7 @@ const ADAPTERS = { 'football-data': footDataAdapter };
 // ---------- ESPN extras: goal scorers, cards, stadium, lineups, team stats, highlights ----------
 // football-data.org gives the table and scores; ESPN's free feed adds match details.
 // Each game is matched to ESPN's by date + team names. Anything that fails is simply left out.
-const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions';
+const espnBase = (league) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}`;
 const espnGet = async (url) => {
   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
@@ -194,7 +197,8 @@ function detailFromSummary(sum, ev) {
   return { stats: statRows, lineups, videos, referee: refs[0] || null };
 }
 
-async function espnExtras(result, out) {
+async function espnExtras(result, out, league) {
+  const ESPN = espnBase(league);
   const matches = result.matches;
   const dates = [...new Set(matches.filter((m) => m.status !== 'upcoming' || Date.parse(m.utc) - Date.now() < 3 * 86400000)
     .map((m) => m.utc.slice(0, 10).replace(/-/g, '')))];
@@ -272,14 +276,17 @@ if (!TOKEN) {
   process.exit(0);
 }
 
-for (const source of SOURCES) {
+for (const [i, source] of SOURCES.entries()) {
+  if (i > 0) await sleep(6000); // stay well under the free plan's 10 requests a minute
   console.log(`Updating ${source.id}...`);
   try {
     const result = await ADAPTERS[source.adapter](source);
     if (!result.standings.length || !result.matches.length) throw new Error('the service sent back no table or no games');
     await mkdir(source.out, { recursive: true });
-    try { await espnExtras(result, source.out); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
-    try { await findHighlights(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
+    try { await espnExtras(result, source.out, source.espn); } catch (err) { console.warn(`  ESPN extras skipped: ${err.message}`); }
+    if (source.highlights) {
+      try { await findHighlights(result.matches, source.out, { mkdir, writeFile }); } catch (err) { console.warn(`  Highlights skipped: ${err.message}`); }
+    }
     for (const name of ['meta', 'standings', 'matches', 'scorers']) {
       await writeFile(`${source.out}/${name}.json`, JSON.stringify(result[name]) + '\n');
     }

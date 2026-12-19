@@ -5,7 +5,10 @@ on:
     branches: [main]
   pull_request: # a pull request only checks that the site builds; it never publishes
   schedule:
-    - cron: "17 * * * *" # once an hour, at 17 minutes past
+    # A quick check every 15 minutes. It only fetches scores and publishes when games are on
+    # (hourly during games, once a day otherwise): see scripts/should-update.mjs.
+    # Checking often matters because GitHub skips many scheduled runs when it is busy.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch: # lets you press "Run workflow" by hand
 
 permissions:
@@ -21,8 +24,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Step 0: is there anything to update? Takes a few seconds.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: decide
+        name: Check for games on now
+        run: node scripts/should-update.mjs
+
   # Step 1: fetch the scores and package the site.
   build:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +61,9 @@ jobs:
 
       - name: Fetch golf scores
         run: node scripts/update-golf.mjs
+
+      - name: Save when the next games are
+        run: node scripts/write-schedule.mjs
 
       - name: Number this build
         run: sed -i "s/__BUILD__/${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}/" sw.js
