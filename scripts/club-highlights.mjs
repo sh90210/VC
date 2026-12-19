@@ -107,7 +107,7 @@ const at = (title, words) => Math.min(...words.map((w) => {
   return m ? m.index : Infinity;
 }), Infinity);
 
-const NOT_FIRST_TEAM = /\b(u\d\d|u-\d\d|under ?\d\d|women|wsl|pl2|premier league 2|academy|next gen|youth|international cup|press conference|preview|matchday live|build-up|reaction|uncut|tunnel|unseen|behind the scenes|all access|inside|interview|pitchside|fan cam)\b|#shorts/;
+const NOT_FIRST_TEAM = /\b(u\d\d|o\d\d|u-\d\d|youth league|under ?\d\d|women|wsl|pl2|premier league 2|academy|next gen|youth|international cup|press conference|preview|matchday live|build-up|reaction|uncut|tunnel|unseen|behind the scenes|all access|inside|interview|pitchside|fan cam)\b|#shorts/;
 // "Highlights" in English, Spanish, French, Italian, Portuguese, Dutch, German and Turkish, or a score like 2-1 or 2:1.
 const HL_WORD = /highlights?\b|resumen|resume|sintesi|melhores momentos|samenvatting|zusammenfassung|ozet/;
 const isHighlights = (t) => !NOT_FIRST_TEAM.test(t) && (HL_WORD.test(t) || /\d+\s*[-–:]\s*\d+/.test(t));
