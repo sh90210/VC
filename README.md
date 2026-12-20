@@ -12,6 +12,8 @@ a soccer quiz and golf, and is built so more sports can be added later.
   It fetches and publishes every hour from 1 hour before kick-off to 3 hours after, every 3 hours for
   12 hours after games, every hour during golf tournaments, and once a day otherwise.
   The kick-off times come from `data/schedule.json`, which each update writes (`scripts/write-schedule.mjs`).
+- During games (15 minutes before kick-off until 3 hours after), the app also gets the scores straight from ESPN
+  every minute (`js/soccer-live.js`) and moves the table with them, because GitHub often runs the scheduled job late.
   Your API token stays in a GitHub secret, never in the app.
 - The files already in `data/ucl/` and `data/pl/` are demo data, so the app works before live data is switched on.
 

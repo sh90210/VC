@@ -23,7 +23,7 @@ export function matchRow(m) {
   if (finished || live) {
     center = h('div', { class: 'score-wrap' },
       h('div', { class: `scorebox${live ? ' live' : ''}` }, `${hs} – ${as}`),
-      live && h('span', { class: 'sub live-tag' }, 'Live'),
+      live && h('span', { class: 'sub live-tag' }, m.clock || 'Live'),
       m.pens && h('span', { class: 'sub' }, `${m.pens.home}–${m.pens.away} on penalties`));
   } else if (m.status === 'upcoming') {
     center = h('div', { class: 'score-wrap' }, h('div', { class: 'scorebox soon' }, fmtTime(m.utc)));

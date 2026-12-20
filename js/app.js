@@ -2,10 +2,12 @@
 import { SPORTS, VIEWS } from './config.js';
 import { h, icon, ballSvg, timeAgo } from './ui.js';
 import { createGolfStore } from './golf-data.js';
+import { wantsLive, applyLive } from './soccer-live.js';
 import { load as loadQuiz, todayKey, correctCount, PER_DAY } from './quiz/daily.js';
 
 const app = document.getElementById('app');
 const cache = new Map(); // soccer competition id -> { data, loadedAt }
+const liveCache = new Map(); // soccer competition id -> published data with ESPN's live scores added
 const stores = new Map(); // golf competition id -> live store
 let token = 0; // lets a newer screen cancel an older one that is still loading
 let shell = null; // the header + tabs of the competition currently open
@@ -42,6 +44,7 @@ async function loadSoccer(comp, force) {
   ]);
   const data = { meta, standings, matches, scorers, teams };
   cache.set(comp.id, { data, loadedAt: Date.now() });
+  liveCache.delete(comp.id);
   return data;
 }
 
@@ -175,8 +178,21 @@ async function renderComp(sport, comp, viewId, param, force = false) {
     const data = await loadSoccer(comp, force);
     const mod = await import(`./views/${comp.views[viewId]}.js`);
     if (mine !== token) return;
-    shell.main.replaceChildren(mod.default({ data, comp, go, param, onLeave }), freshLine(data.meta));
+    const draw = (d) => shell.main.replaceChildren(mod.default({ data: d, comp, go, param, onLeave }), freshLine(d.meta, d.live));
+    draw(liveCache.get(comp.id) || data);
     window.scrollTo(0, 0);
+    // While a game is on, get the scores from ESPN every minute (the published data can be hours old).
+    if (wantsLive(comp, data)) {
+      const check = async () => {
+        try {
+          const live = await applyLive(comp, data);
+          if (live && mine === token && !document.hidden) { liveCache.set(comp.id, live); draw(live); }
+        } catch (err) { console.warn('Live scores:', err.message); }
+      };
+      check();
+      const timer = setInterval(check, 60000);
+      onLeave(() => clearInterval(timer));
+    }
   } catch (err) {
     console.error(err);
     if (mine === token) shell.main.replaceChildren(errorCard(() => renderComp(sport, comp, viewId, param, true)));
@@ -185,7 +201,8 @@ async function renderComp(sport, comp, viewId, param, force = false) {
   }
 }
 
-function freshLine(meta) {
+function freshLine(meta, live) {
+  if (live) return h('p', { class: 'fresh' }, `Live scores from ESPN, checked ${timeAgo(live.at)} · Table from football-data.org, ${timeAgo(meta.updated)}`);
   const source = meta.source === 'live' ? 'Live data from football-data.org' : 'Demo data';
   return h('p', { class: 'fresh' }, `Updated ${timeAgo(meta.updated)} · ${source}`);
 }
